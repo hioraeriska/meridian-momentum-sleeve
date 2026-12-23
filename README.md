@@ -17,7 +17,7 @@ heartbeat book, so this sleeve trades the strongest tape directly:
   1h/4h/12h returns from public 15-minute candles (recent thrust weighted
   most), filtering out names with thin traded volume.
 - **Concentrated sleeve** — the top four positive-score coins are held at
-  about 92% gross exposure, weighted by score, built in $220 tranches so
+  about 92% gross exposure, weighted by score, built in $110 tranches so
   no single order leans on the touch.
 - **Rotation hysteresis** — a name that drops out of the pick set is sold
   in full; names that stay are only trimmed or topped up past an 8% band,

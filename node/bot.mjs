@@ -15,7 +15,7 @@ const FLATTEN_AT = Date.parse(process.env.FLATTEN_AT || "2026-12-23T11:35:00Z");
 const PROFIT_LOCK = Number(process.env.PROFIT_LOCK || 102700);
 const HARD_STOP = Number(process.env.HARD_STOP || 98100);
 const GROSS = Number(process.env.GROSS || 0.92);
-const TRANCHE = Number(process.env.TRANCHE || 220);
+const TRANCHE = Number(process.env.TRANCHE || 110);
 if (!KEY || !COMMIT8) { console.error("CT_API_KEY and RACE_COMMIT8 required"); process.exit(1); }
 
 const UNIVERSE = ["AAVE","ADA","ALGO","AVAX","BTC","DOGE","ENA","ETH","HYPE","INJ",
@@ -58,14 +58,24 @@ async function candles(coin) {
 async function order(side, symbol, notional) {
   state.n += 1; save();
   const id = `mf1.${COMMIT8}.${state.n}`;
-  const { status, body } = await api("/v1/orders", {
-    method: "POST",
-    body: JSON.stringify({ client_order_id: id, symbol, asset_class: "crypto",
-      side, type: "market", time_in_force: "day", notional: notional.toFixed(2) }),
-  });
-  const ok = status === 200 || status === 201 || status === 202;
-  log("order", id, side, symbol, notional.toFixed(2), "http", status, ok ? "accepted" : JSON.stringify(body).slice(0, 160));
-  return ok;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const { status, body } = await api("/v1/orders", {
+      method: "POST",
+      body: JSON.stringify({ client_order_id: id, symbol, asset_class: "crypto",
+        side, type: "market", time_in_force: "day", notional: notional.toFixed(2) }),
+    });
+    if (status === 429) {
+      const wait = 1000 * (Number(body?.details?.retry_after_seconds || 1) + 0.5);
+      log("rate limited, backing off", wait, "ms");
+      await new Promise((r) => setTimeout(r, wait));
+      continue;
+    }
+    const ok = status === 200 || status === 201 || status === 202;
+    log("order", id, side, symbol, notional.toFixed(2), "http", status, ok ? "accepted" : JSON.stringify(body).slice(0, 160));
+    return ok;
+  }
+  log("order gave up after retries", id);
+  return false;
 }
 
 // Move a symbol's dollar exposure by delta in tranches. Sells are capped by
@@ -84,7 +94,7 @@ async function adjust(symbol, delta, positionValue) {
       if (!await order("sell", symbol, sell)) break;
       positionValue -= sell; remaining += sell;
     }
-    await new Promise((r) => setTimeout(r, 220));
+    await new Promise((r) => setTimeout(r, 380));
   }
 }
 
